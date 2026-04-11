@@ -1,0 +1,53 @@
+# 集群配置文件模板
+#
+# 将此文件复制到 ~/.vm-cluster-profile.yaml 并填入你的目标集群信息。
+# VM 管理技能会读取此文件，将用户友好的名称解析为实际的 Kubernetes 资源值。
+#
+# 你可以为不同集群维护多份配置文件：
+#   ~/.vm-cluster-profile.yaml          （默认）
+#   ~/.vm-cluster-profile-staging.yaml   （测试集群）
+
+cluster_name: prod-dc1
+
+# 操作系统模板映射：友好名称 → 完整容器镜像地址
+# 用户说"rocky 8.10"时，技能会自动解析为完整的镜像 URL
+os_templates:
+  rocky-8.10: registry.cn-hangzhou.aliyuncs.com/amanises/rockylinux:8.10-amd64-minimized
+  centos-7: registry.cn-hangzhou.aliyuncs.com/amanises/vm-centos7:2009-amd64-minimized
+  # 按需添加更多模板：
+  # ubuntu-22.04: registry.example.com/ubuntu:22.04-amd64
+
+# 存储类映射：别名 → 集群中实际的 storageClass 名称
+storage_classes:
+  fast: longhorn-fast-ssd
+  standard: longhorn
+  # 按需添加：
+  # nfs: nfs-client
+
+# 用户未指定存储类时使用的默认值
+default_storage_class: longhorn
+
+# 当前集群的网络配置
+network:
+  switch: underlay-200
+  template: default/ovn
+  subnet: 192.168.200.0/24
+  gateway: 192.168.200.1
+  # 自动分配 IP 时需要排除的地址（网关和广播地址之外）
+  reserved_ips:
+    - 192.168.200.1    # 网关
+    - 192.168.200.254  # 通常保留
+
+# 默认参数文件路径（可选）
+# 如果设置了，会在 helm 命令中通过 -f 引用
+default_values_file: ~/vmtemplate/default-values.yaml
+
+# Helm Chart 本地路径
+chart_path: ~/vmtemplate
+
+# 默认磁盘设置
+defaults:
+  volume_mode: Filesystem
+  system_disk_storage_class: longhorn-fast-ssd
+  data_disk_storage_class: longhorn-fast-ssd
+  system_disk_size: 100Gi
