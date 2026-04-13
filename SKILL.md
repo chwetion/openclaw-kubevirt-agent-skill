@@ -37,13 +37,12 @@ helm version --short 2>/dev/null && echo "HELM_OK" || echo "HELM_MISSING"
 ### 第一步：解析用户意图
 
 从用户的自然语言中提取以下信息：
-- **集群名称前缀**（例如"helloworld" → 虚拟机命名为 `helloworld-host-N`）
+- **集群名称前缀**（例如"helloworld" → 虚拟机命名为 `helloworld-host-N`，其中 `N` 是这台虚拟机 IP 的主机号，即 IP 地址去掉子网的部分，例如 `192.168.100.2/24` 的主机号为 `2`）
 - **虚拟机数量**及分组（例如"前三台 4c8g，后四台 8c16g"）
-- **CPU 和内存**（支持简写：`4c8g` → cpu=4, memory=8Gi；`8核16G` → cpu=8, memory=16Gi）
+- **CPU 和内存**（支持简写：`4c8g` → cpu=4, memory=8Gi；`8核16G` → cpu=8, memory=16Gi，转换为参数时最终使用整数核作为 CPU 的单位、使用 `Gi` 作为内存的单位）
 - **磁盘规格**（系统盘大小、额外数据盘及其大小）
 - **操作系统**（与配置文件中 `os_templates` 的 key 匹配）
 - **网络/IP 偏好**（指定具体 IP、指定子网自动分配、或"自动"）
-- **起始主机编号**（未指定时，默认从该组已有 VM 的下一个编号开始，没有已有的则从 1 开始）
 
 有任何不明确的地方，先问用户确认，不要假设。
 
@@ -129,19 +128,35 @@ git clone https://github.com/chwetion/vmtemplate.git ~/vmtemplate
 
 ### 查看虚拟机
 ```bash
-kubectl get vm -o wide
+kubectl get vm -o wide -A
+```
+
+同时查找 chart 为 vmtemplate 的 helm release
+
+```
+helm list -A
+```
+
+并向用户展示 vm 是否属于 vmtemplate 的 helm chart 管理
+
+```
+| 虚拟机名称        | CPU | 内存 | 系统盘 | 数据盘 | IP 地址       | 是否 helm 管理 |
+| ----------------- | --- | ---- | ------ | ------ | ------------- | -------------- |
+| helloworld-host-2 | 4   | 8Gi  | 100Gi  | -      | 192.168.200.2 | 是             |
+| ...               | ... | ...  | ...    | ...    | ...           | ...            |
 ```
 
 ### 删除虚拟机
-用户要求删除时，先列出待删除的 release 并确认：
+
+用户要求删除时，先列出待删除的 release 及其命名空间并确认：
 ```bash
-helm list | grep <前缀>
+helm list -A | grep <前缀>
 # 展示列表，等待确认，然后：
-helm uninstall <release-name>
+helm uninstall <release-name> -n <namespace>
 ```
 
 ### 修改虚拟机
-修改已有虚拟机（调整规格、增加磁盘）时，使用 `helm upgrade` 更新参数。执行前先展示变更内容。
+仅允许修改已有虚拟机的资源规格和网络地址，使用 `helm upgrade` 更新参数。执行前先展示变更内容。
 
 ## 核心原则
 
